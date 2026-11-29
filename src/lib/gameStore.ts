@@ -168,9 +168,17 @@ export const gameActions = {
   },
 
   makeMove(from: Square, to: Square) {
-    // Delegate to selectSquare for consistent logic
-    gameActions.selectSquare(from);
-    setTimeout(() => gameActions.selectSquare(to), 0);
+    // Programmatic move (used by AI). Apply directly instead of routing through
+    // selectSquare: that method simulates a click and re-triggers the AI check
+    // on every step, which caused both sides to move automatically in AI mode.
+    gameStore.update((state) => {
+      const newState = applyMove(chessInstance, state, from, to);
+      if (newState) {
+        latestGameState = newState;
+        return newState;
+      }
+      return state;
+    });
   },
 
   async makeAIMove() {
