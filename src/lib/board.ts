@@ -54,8 +54,7 @@ export function coordToSquare(
   if (f < 0 || f >= BOARD_WIDTH || r < 0 || r >= BOARD_HEIGHT) return null;
 
   const file = flip ? BOARD_WIDTH - 1 - f : f;
-  // flip=false (红方在下): 视觉 rank 0=顶部(黑方) 对应内部 rank 0，无需翻转
-  // flip=true (黑方在下): 视觉 rank 0=顶部(红方) 对应内部 rank 9，需翻转
+  // Inverse of getSquareCenter: flip mirrors both axes, so undo both here.
   const rank = flip ? BOARD_HEIGHT - 1 - r : r;
 
   return { file, rank };
@@ -200,14 +199,25 @@ export function renderPieces(
     ctx.fill();
   }
 
-  // Highlight valid moves for selected piece
+  // Highlight valid moves for selected piece — a solid dot for empty targets
+  // and a ring for capturable pieces, so the next tap is unambiguous.
   if (selectedSquare && validMoves.length > 0) {
-    ctx.fillStyle = 'rgba(0, 200, 0, 0.25)';
     for (const move of validMoves) {
-      const center = getSquareCenter(...Object.values(parseSquare(move)!), config, flip);
-      ctx.beginPath();
-      ctx.arc(center.x, center.y, pieceRadius, 0, Math.PI * 2);
-      ctx.fill();
+      const sq = parseSquare(move)!;
+      const center = getSquareCenter(sq.file, sq.rank, config, flip);
+      const occupied = chess.board()[sq.rank]?.[sq.file];
+      if (occupied) {
+        ctx.strokeStyle = 'rgba(220, 40, 40, 0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, pieceRadius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(0, 170, 0, 0.55)';
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -222,16 +232,21 @@ export function renderPieces(
   }
 
   // Render pieces
+  // The engine's board() rows are NOT in rank order: board[0] holds rank 9
+  // pieces (square "a9"), board[9] holds rank 0 (square "a0"). Using the array
+  // index as the rank mirrors the board and makes taps select the wrong side.
+  // Always derive file/rank from the piece's own square name instead.
   const board = chess.board();
-  for (let rank = 0; rank < BOARD_HEIGHT; rank++) {
-    for (let file = 0; file < BOARD_WIDTH; file++) {
-      const square = board[rank][file];
-      if (!square) continue;
+  for (let row = 0; row < BOARD_HEIGHT; row++) {
+    for (let col = 0; col < BOARD_WIDTH; col++) {
+      const pieceData = board[row][col];
+      if (!pieceData) continue;
 
-      const pieceKey = getPieceKeyFromPiece(square);
+      const pieceKey = getPieceKeyFromPiece(pieceData);
       if (!pieceKey) continue;
 
-      const center = getSquareCenter(file, rank, config, flip);
+      const coord = parseSquare(pieceData.square)!;
+      const center = getSquareCenter(coord.file, coord.rank, config, flip);
       const piece = PIECE_SYMBOLS[pieceKey];
 
       // Piece background circle
@@ -262,5 +277,9 @@ function getPieceKeyFromPiece(piece: { type: string; color: string }): PieceKey 
   };
   const base = typeMap[type];
   if (!base) return null;
-  return color === 'w' ? base.toUpperCase() : base;
+  // xiangqi.js uses 'w' for the red side and 'b' for black. In PIECE_SYMBOLS,
+  // lowercase keys are RED and uppercase keys are BLACK — map accordingly.
+  // (Reversing this paints the two sides the wrong colours, which makes the
+  // player click the opponent's pieces thinking they are their own.)
+  return (color === 'w' ? base.toLowerCase() : base.toUpperCase()) as PieceKey;
 }
