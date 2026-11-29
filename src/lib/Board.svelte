@@ -56,7 +56,7 @@
   }
 
   function handleClick(event: MouseEvent) {
-    if (!currentState || currentState.status !== 'playing') return;
+    if (!currentState || (currentState.status !== 'playing' && currentState.status !== 'check')) return;
     if (currentState.mode === 'ai' && currentState.turn === currentState.aiColor) return;
 
     const rect = canvas.getBoundingClientRect();
