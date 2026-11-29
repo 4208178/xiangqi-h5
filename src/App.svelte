@@ -134,7 +134,7 @@
         {#if $gameStore.mode === 'ai'}
           <div class="setting-group">
             <label for="ai-difficulty">AI 难度</label>
-            <select id="ai-difficulty" bind:value={$gameStore.aiDifficulty} on:change={gameActions.setAIDifficulty}>
+            <select id="ai-difficulty" value={$gameStore.aiDifficulty} on:change={(e) => gameActions.setAIDifficulty(e.currentTarget.value as AIDifficulty)}>
               <option value="easy">入门</option>
               <option value="medium">普通</option>
               <option value="hard">大师</option>
