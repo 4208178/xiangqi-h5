@@ -270,12 +270,21 @@ export function loadFromFEN(fen: string) {
   const validation = (Chess as any).validateFen?.(fen);
   if (validation && !validation.ok) return false;
 
+  // Detect the real status from the loaded position (e.g. a check), otherwise
+  // a shared FEN mid-check would be shown as 'playing' and confuse the UI.
+  const loaded = createChess(fen);
+  let loadedStatus: GameStatus = 'playing';
+  if (loaded.isCheckmate()) loadedStatus = 'checkmate';
+  else if (loaded.isStalemate()) loadedStatus = 'stalemate';
+  else if (loaded.isDraw()) loadedStatus = 'draw';
+  else if (loaded.isCheck()) loadedStatus = 'check';
+
   gameStore.update((state) => {
     latestGameState = {
       ...state,
       fen,
       turn: fen.split(' ')[1] as Color,
-      status: 'playing',
+      status: loadedStatus,
       winner: null,
       history: [],
       selectedSquare: null,
