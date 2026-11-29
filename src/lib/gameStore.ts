@@ -119,7 +119,10 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
 export const gameActions = {
   newGame(mode: GameMode = 'pvp', aiDifficulty: AIDifficulty = 'medium', aiColor: Color = 'b') {
     gameStore.update((state) => {
-      latestGameState = { ...initialState, mode, aiDifficulty, aiColor, flipBoard: true };
+      // flipBoard: true = red at bottom, false = black at bottom.
+      // In AI mode, always put the human's colour at the bottom.
+      const flip = mode === 'ai' ? aiColor === 'b' : true;
+      latestGameState = { ...initialState, mode, aiDifficulty, aiColor, flipBoard: flip };
       return latestGameState!;
     });
     chessInstance = createChess();
