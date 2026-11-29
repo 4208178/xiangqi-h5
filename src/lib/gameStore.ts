@@ -40,7 +40,7 @@ const initialState: GameState = {
   selectedSquare: null,
   validMoves: [],
   lastMove: null,
-  flipBoard: false,
+  flipBoard: true,
   isThinking: false,
 };
 
@@ -119,7 +119,7 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
 export const gameActions = {
   newGame(mode: GameMode = 'pvp', aiDifficulty: AIDifficulty = 'medium', aiColor: Color = 'b') {
     gameStore.update((state) => {
-      latestGameState = { ...initialState, mode, aiDifficulty, aiColor, flipBoard: aiColor === 'w' };
+      latestGameState = { ...initialState, mode, aiDifficulty, aiColor, flipBoard: true };
       return latestGameState!;
     });
     chessInstance = createChess();
@@ -158,7 +158,7 @@ export const gameActions = {
     // Check if AI should move after the update
     queueMicrotask(() => {
       const state = latestGameState;
-      if (state?.mode === 'ai' && state.turn === state.aiColor && state.status === 'playing') {
+      if (state?.mode === 'ai' && state.turn === state.aiColor && (state.status === 'playing' || state.status === 'check')) {
         gameActions.makeAIMove();
       }
     });
@@ -172,7 +172,7 @@ export const gameActions = {
 
   async makeAIMove() {
     const state = latestGameState ?? get(gameStore);
-    if (!state || state.mode !== 'ai' || state.turn !== state.aiColor || state.status !== 'playing') return;
+    if (!state || state.mode !== 'ai' || state.turn !== state.aiColor || (state.status !== 'playing' && state.status !== 'check')) return;
 
     gameStore.update((s) => {
       latestGameState = { ...s, isThinking: true };
