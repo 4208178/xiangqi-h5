@@ -128,7 +128,7 @@ export const gameActions = {
   selectSquare(square: Square) {
     console.log('[selectSquare action]', square);
     gameStore.update((state) => {
-      const chess = get(chessInstance);
+      const chess = chessInstance;
       const piece = chess.get(square);
       console.log('[piece at square]', piece);
 
@@ -185,7 +185,7 @@ export const gameActions = {
         gameActions.makeMove(result.from as Square, result.to as Square);
       } else {
         // Fallback to random move
-        const chess = get(chessInstance);
+        const chess = chessInstance;
         const allMoves = chess.moves({ verbose: true }) as Move[];
         if (allMoves.length > 0) {
           const move = allMoves[Math.floor(Math.random() * allMoves.length)];
@@ -203,7 +203,7 @@ export const gameActions = {
 
   undoMove() {
     gameStore.update((state) => {
-      const chess = get(chessInstance);
+      const chess = chessInstance;
       const move = chess.undo();
       if (!move) return state;
 

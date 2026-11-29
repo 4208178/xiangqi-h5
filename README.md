@@ -7,7 +7,7 @@
 - **棋盘**：Canvas 绘制，含楚河汉界、九宫格、坐标标注；选中高亮、合法着法提示、最后一步标记
 - **规则**：走棋、将军、将死、和棋判定（基于 `@weshell/xiangqi.js`）
 - **对战模式**：人人对战（同设备轮流）/ 人机对战（可选执红执黑，难度 easy / medium / hard）
-- **AI**：Fairy-Stockfish 引擎（`ffish` 编译为 WASM，base64 内嵌，无需额外加载文件）
+- **AI**：纯 JavaScript minimax 搜索 + 材质/位置评估，三档难度（无需外部引擎或 WASM）
 - **操作**：悔棋（人机模式退 2 步）、新局、翻转棋盘
 - **辅助**：设置面板、棋谱历史、胜负弹窗、FEN 导入导出
 - **体验**：响应式布局适配手机，PWA manifest 可添加到主屏幕
@@ -20,7 +20,7 @@
 | 语言 | TypeScript |
 | 构建 | Vite 8 |
 | 规则引擎 | `@weshell/xiangqi.js` ^1.0.6 |
-| AI 引擎 | `ffish` ^0.7.10（Fairy-Stockfish WASM） |
+| AI | 纯 JS minimax（项目内实现，无外部引擎） |
 | 状态管理 | Svelte stores |
 
 ## 本地运行
@@ -62,7 +62,8 @@ scripts/
 本项目依赖以下开源库，版权归各自作者所有：
 
 - `@weshell/xiangqi.js` — 中国象棋规则引擎
-- `ffish` — Fairy-Stockfish 的 WASM 版本（GPL-3.0，国际象棋开源引擎项目）
+
+AI 部分为项目内自主实现的纯 JavaScript minimax 搜索，不依赖外部引擎。
 
 ## 说明
 

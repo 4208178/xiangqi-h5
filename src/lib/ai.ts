@@ -1,154 +1,130 @@
-// AI Service using ffish (Fairy-Stockfish WASM) with inline base64 WASM
-import Module from 'ffish';
-import type { FairyStockfish, Board, Notation } from 'ffish';
-import { wasmBase64 } from './wasm-base64';
+// AI service for Chinese Chess.
+//
+// Uses @weshell/xiangqi.js itself for move generation plus a pure-JS minimax
+// search with material + simple positional evaluation. No WebAssembly engine:
+// the previous implementation called APIs from `ffish` that this package does
+// not expose, which left the AI unusable. Keeping the AI in plain JS makes it
+// dependency-free, deterministic and testable in any browser.
 
-let fairyStockfishPromise: Promise<FairyStockfish> | null = null;
-let boardInstance: Board | null = null;
+import { Chess, type Move, type Color } from '@weshell/xiangqi.js';
 
-const XIANGQI_VARIANT = 'xiangqi';
-
-// Convert base64 to Uint8Array
-function base64ToUint8Array(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-// Initialize ffish engine with inline WASM
-export async function initAI(): Promise<FairyStockfish> {
-  if (fairyStockfishPromise) return fairyStockfishPromise;
-
-  fairyStockfishPromise = (async () => {
-    const Module = (await import('ffish')).default;
-    
-    const wasmBytes = base64ToUint8Array(wasmBase64);
-    
-    const fairy = await Module({
-      instantiateWasm: async (imports, successCallback) => {
-        const { instance } = await WebAssembly.instantiate(wasmBytes, imports);
-        successCallback(instance);
-        return instance.exports;
-      },
-    });
-
-    // Load Xiangqi variant
-    fairy.loadVariantConfig(`
-[Variant "xiangqi"]
-# Chinese Chess (Xiangqi) - UCCI protocol
-# Board: 9x10
-# Pieces: K, A, B, N, R, C, P (uppercase = black/first, lowercase = red/second)
-# But fairy-stockfish uses its own internal representation
-`);
-
-    return fairy;
-  })();
-
-  return fairyStockfishPromise;
-}
-
-// Create/get board instance for a given FEN
-export async function getBoard(fairy: FairyStockfish, fen: string): Promise<Board> {
-  if (!boardInstance) {
-    boardInstance = new fairy.Board(XIANGQI_VARIANT, fen);
-  } else {
-    boardInstance.setFen(fen);
-  }
-  return boardInstance;
-}
-
-// AI difficulty settings
 export type AIDifficulty = 'easy' | 'medium' | 'hard';
 
-const DIFFICULTY_CONFIG: Record<AIDifficulty, { depth: number; timeMs: number; threads: number }> = {
-  easy: { depth: 8, timeMs: 500, threads: 1 },
-  medium: { depth: 16, timeMs: 1500, threads: 1 },
-  hard: { depth: 24, timeMs: 3000, threads: 1 },
+// Search depth per difficulty. Xiangqi branches ~40 moves/ply, so depth 3 is
+// already a meaningful opponent while staying responsive in the browser.
+const DEPTH: Record<AIDifficulty, number> = {
+  easy: 1,
+  medium: 2,
+  hard: 3,
 };
 
-// Get best move from AI
+// Node budget as a safety net (keeps the UI responsive on slow phones).
+const MAX_NODES: Record<AIDifficulty, number> = {
+  easy: 2_000,
+  medium: 20_000,
+  hard: 30_000,
+};
+
+const PIECE_VALUE: Record<string, number> = {
+  k: 10000, a: 200, b: 200, n: 400, r: 900, c: 450, p: 100,
+};
+
+// Positive score = red (w) is better.
+function evaluate(chess: Chess): number {
+  let score = 0;
+  const board = chess.board();
+  for (let rank = 0; rank < board.length; rank++) {
+    for (let file = 0; file < board[rank].length; file++) {
+      const piece = board[rank][file];
+      if (!piece) continue;
+      const value = PIECE_VALUE[piece.type] ?? 0;
+      // Pawns get a small bonus the closer they are to crossing the river.
+      let bonus = 0;
+      if (piece.type === 'p') {
+        const advance = piece.color === 'w' ? 6 - rank : rank - 3;
+        if (advance > 0) bonus = advance * 12;
+      }
+      score += piece.color === 'w' ? value + bonus : -(value + bonus);
+    }
+  }
+  return score;
+}
+
+function search(
+  chess: Chess,
+  depth: number,
+  maximizing: boolean,
+  budget: { nodes: number },
+  limit: number
+): number {
+  if (depth === 0 || budget.nodes >= limit) return evaluate(chess);
+  const moves = chess.moves({ verbose: true }) as Move[];
+  if (moves.length === 0) {
+    // No legal move: checkmate (or stalemate) is bad for the side to move.
+    return maximizing ? -100000 : 100000;
+  }
+  let best = maximizing ? -Infinity : Infinity;
+  for (const move of moves) {
+    if (budget.nodes >= limit) break;
+    budget.nodes++;
+    chess.move({ from: move.from, to: move.to });
+    const score = search(chess, depth - 1, !maximizing, budget, limit);
+    chess.undo();
+    best = maximizing ? Math.max(best, score) : Math.min(best, score);
+  }
+  return best === Infinity || best === -Infinity ? evaluate(chess) : best;
+}
+
+/**
+ * Pick the strongest move for the side to move in `fen`.
+ * Returns { from, to, san } — san may be empty when the engine has none.
+ */
 export async function getBestMove(
   fen: string,
   difficulty: AIDifficulty = 'medium'
 ): Promise<{ from: string; to: string; san: string } | null> {
   try {
-    const fairy = await initAI();
-    const board = await getBoard(fairy, fen);
+    const chess = new Chess(fen);
+    const moves = chess.moves({ verbose: true }) as Move[];
+    if (moves.length === 0) return null;
 
-    const config = DIFFICULTY_CONFIG[difficulty];
+    const turn: Color = chess.turn();
+    const maximizing = turn === 'w';
+    const depth = DEPTH[difficulty] ?? 2;
+    const budget = { nodes: 0 };
+    const limit = MAX_NODES[difficulty] ?? 20_000;
 
-    // Set engine options
-    fairy.setOption('Threads', config.threads);
-    fairy.setOption('Hash', 64); // MB
-
-    // Get legal moves
-    const legalMovesUci = board.legalMoves(); // UCI format moves separated by spaces
-    if (!legalMovesUci.trim()) return null;
-
-    // Evaluate each legal move and pick the best
-    const moves = legalMovesUci.trim().split(' ');
     let bestMove = moves[0];
-    let bestScore = -Infinity;
+    let bestScore = maximizing ? -Infinity : Infinity;
 
-    for (const uciMove of moves) {
-      board.push(uciMove);
-      const score = evaluatePosition(board, fairy);
-      board.pop();
-
-      if (score > bestScore) {
+    for (const move of moves) {
+      if (budget.nodes >= limit) break;
+      budget.nodes++;
+      chess.move({ from: move.from, to: move.to });
+      const score = search(chess, depth - 1, !maximizing, budget, limit);
+      chess.undo();
+      const better = maximizing ? score > bestScore : score < bestScore;
+      if (better) {
         bestScore = score;
-        bestMove = uciMove;
+        bestMove = move;
       }
     }
 
-    // Convert UCI to SAN for display
-    const san = board.sanMove(bestMove, Notation.XIANGQI_WXF);
-
-    // Parse UCI move (format: "fromto" like "h2e2" or "a0a1")
-    const from = bestMove.slice(0, 2);
-    const to = bestMove.slice(2, 4);
-
-    return { from, to, san };
+    // The engine's Move type does not expose SAN; produce a compact coordinate
+    // notation for display instead (e.g. "e3→e4").
+    const san = `${bestMove.from}→${bestMove.to}`;
+    return { from: bestMove.from, to: bestMove.to, san };
   } catch (error) {
     console.error('AI error:', error);
     return null;
   }
 }
 
-// Simple position evaluation
-function evaluatePosition(board: Board, fairy: FairyStockfish): number {
-  const fen = board.fen();
-  return evaluateFENMaterial(fen);
+// Kept for API compatibility with the previous implementation.
+export async function initAI(): Promise<void> {
+  return;
+}
+export function disposeAI(): void {
+  // Nothing to dispose: this AI is stateless.
 }
 
-// Material evaluation from FEN
-function evaluateFENMaterial(fen: string): number {
-  const pieceValues: Record<string, number> = {
-    // Black pieces (uppercase) - positive for black
-    K: 10000, A: 200, B: 200, N: 400, R: 900, C: 450, P: 100,
-    // Red pieces (lowercase) - negative for black
-    k: -10000, a: -200, b: -200, n: -400, r: -900, c: -450, p: -100,
-  };
-
-  const fenPieces = fen.split(' ')[0];
-  let score = 0;
-
-  for (const char of fenPieces) {
-    if (pieceValues[char]) {
-      score += pieceValues[char];
-    }
-  }
-
-  return score;
-}
-
-// Cleanup
-export function disposeAI() {
-  if (boardInstance) {
-    boardInstance.delete();
-    boardInstance = null;
-  }
-}
