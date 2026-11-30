@@ -51,7 +51,8 @@
       currentState.flipBoard,
       currentState.selectedSquare,
       currentState.lastMove,
-      currentState.validMoves
+      currentState.validMoves,
+      currentState.hint
     );
   }
 
