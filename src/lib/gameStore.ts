@@ -4,6 +4,7 @@ import { Chess, type Move, type Color, type Square } from '@weshell/xiangqi.js';
 import { parseSquare, FILES, RANKS } from './pieces';
 import type { BoardConfig } from './board';
 import { getBestMove, type AIDifficulty } from './ai';
+import { playSound, unlockAudio } from './sound';
 
 // Game modes
 export type GameMode = 'pvp' | 'ai';
@@ -98,6 +99,12 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
       status = 'check';
     }
 
+    // Sound cues: game-over > check > capture > plain move.
+    if (status === 'checkmate' || status === 'stalemate' || status === 'draw') playSound('end');
+    else if (status === 'check') playSound('check');
+    else if (move.captured) playSound('capture');
+    else playSound('move');
+
     return {
       ...state,
       fen: newFen,
@@ -129,6 +136,7 @@ export const gameActions = {
   },
 
   selectSquare(square: Square) {
+    unlockAudio(); // browsers only allow audio after a user gesture
     console.log('[selectSquare action]', square);
     gameStore.update((state) => {
       const chess = chessInstance;
@@ -147,6 +155,7 @@ export const gameActions = {
 
       // If clicking on own piece, select it
       if (piece && piece.color === state.turn) {
+        playSound('select');
         const moves = chess.moves({ square, verbose: true }) as Move[];
         const validSquares = moves.map((m) => m.to);
         latestGameState = { ...state, selectedSquare: square, validMoves: validSquares };
