@@ -99,8 +99,9 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
       status = 'check';
     }
 
-    // Sound cues: game-over > check > capture > plain move.
-    if (status === 'checkmate' || status === 'stalemate' || status === 'draw') playSound('end');
+    // Sound cues: game result > check > capture > plain move.
+    if (status === 'checkmate') playSound(winner === 'w' ? 'win_red' : 'win_black');
+    else if (status === 'stalemate' || status === 'draw') playSound('draw');
     else if (status === 'check') playSound('check');
     else if (move.captured) playSound('capture');
     else playSound('move');
