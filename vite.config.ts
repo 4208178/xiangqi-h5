@@ -6,6 +6,9 @@ import path from 'path'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Relative base so the built site works under GitHub Pages project paths
+  // (e.g. https://4208178.github.io/xiangqi-h5/) without 404s.
+  base: './',
   plugins: [
     svelte(),
     nodePolyfills({
