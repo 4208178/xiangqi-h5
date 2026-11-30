@@ -2,16 +2,19 @@
 // check and game results use spoken voice clips (see README for attribution).
 
 export type SoundKind = 'select' | 'move' | 'capture' | 'check' | 'win_red' | 'win_black' | 'draw';
+export type CheckStyle = 'gong' | 'voice';
 
 const STORAGE_KEY = 'xiangqi-sound-enabled';
+const CHECK_STYLE_KEY = 'xiangqi-check-style';
 
 let ctx: AudioContext | null = null;
 let enabled = true;
 let unlocked = false;
 const buffers: Record<string, AudioBuffer | null> = {
-  'move.wav': null, 'check.wav': null,
+  'move.wav': null, 'check.wav': null, 'check_slow.wav': null, 'gong.wav': null,
   'win_red.wav': null, 'win_black.wav': null, 'draw.wav': null,
 };
+let checkStyle: CheckStyle = 'gong';
 const tried: Record<string, boolean> = {};
 
 function readEnabled(): boolean {
@@ -40,7 +43,7 @@ export function unlockAudio(): void {
   if (!c) return;
   if (c.state === 'suspended') c.resume().catch(() => {});
   loadBuffer(c, 'move.wav'); // preload so the first move uses the real sound
-  for (const name of ['check.wav', 'win_red.wav', 'win_black.wav', 'draw.wav']) loadBuffer(c, name);
+  for (const name of ['check.wav', 'check_slow.wav', 'gong.wav', 'win_red.wav', 'win_black.wav', 'draw.wav']) loadBuffer(c, name);
   unlocked = true;
 }
 
@@ -52,6 +55,16 @@ export function setSoundEnabled(on: boolean): void {
   enabled = on;
   try { localStorage.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* ignore */ }
   if (on) unlockAudio();
+}
+
+export function getCheckStyle(): CheckStyle {
+  return checkStyle;
+}
+
+export function setCheckStyle(style: CheckStyle): void {
+  checkStyle = style;
+  try { localStorage.setItem(CHECK_STYLE_KEY, style); } catch { /* ignore */ }
+  unlockAudio();
 }
 
 // One decaying tone with a chosen waveform — the building block for all cues.
@@ -124,10 +137,15 @@ export function playSound(kind: SoundKind): void {
         playWood(c, true);
         break;
       case 'check':
-        // Voice "将军" (general) is clearer than a beep, especially on phones.
-        if (!playBuffer(c, 'check.wav', 1.0, 1.0)) {
-          tone(c, 880, 0.14, 'square', 0.14);
-          tone(c, 660, 0.16, 'square', 0.12, 0.1);
+        // Style: gong (ancient gong) or voice (slower spoken "将军").
+        if (checkStyle === 'gong') {
+          if (!playBuffer(c, 'gong.wav', 1.0, 0.7)) {
+            tone(c, 180, 0.5, 'sine', 0.2);
+          }
+        } else {
+          if (!playBuffer(c, 'check_slow.wav', 1.0, 1.0)) {
+            tone(c, 880, 0.14, 'square', 0.14);
+          }
         }
         break;
       case 'win_red':
@@ -148,5 +166,8 @@ export function playSound(kind: SoundKind): void {
   }
 }
 
-// Initialise enabled state from storage at module load.
-if (typeof window !== 'undefined') enabled = readEnabled();
+// Initialise from storage at module load.
+if (typeof window !== 'undefined') {
+  enabled = readEnabled();
+  try { if (localStorage.getItem(CHECK_STYLE_KEY) === 'voice') checkStyle = 'voice'; } catch { /* ignore */ }
+}
