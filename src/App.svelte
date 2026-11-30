@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { gameStore, gameActions, boardConfig } from './lib/gameStore';
   import Board from './lib/Board.svelte';
+  import { isSoundEnabled, setSoundEnabled, unlockAudio } from './lib/sound';
   import type { GameMode, AIDifficulty, GameStatus, Color } from './lib/gameStore';
 
   // Status labels
@@ -31,6 +32,7 @@
 
   let showSettings = false;
   let showHistory = false;
+  let soundOn = isSoundEnabled();
 
   // Responsive board size
   function getBoardSize() {
@@ -58,6 +60,9 @@
   <header class="header">
     <h1>中国象棋</h1>
     <div class="header-controls">
+      <button class="icon-btn sound-btn" on:click={() => { soundOn = !soundOn; setSoundEnabled(soundOn); if (soundOn) unlockAudio(); }} aria-label="音效开关" title="音效开/关">
+        {soundOn ? '🔊' : '🔇'}
+      </button>
       <button class="icon-btn" on:click={() => (showSettings = !showSettings)} aria-label="设置">
         ⚙️
       </button>
@@ -149,6 +154,14 @@
             </div>
           </div>
         {/if}
+
+        <div class="setting-group">
+          <label for="sound-toggle">音效</label>
+          <label class="switch-row" for="sound-toggle">
+            <input id="sound-toggle" type="checkbox" bind:checked={soundOn} on:change={() => { setSoundEnabled(soundOn); if (soundOn) unlockAudio(); }} />
+            <span>{soundOn ? '开启' : '关闭'}</span>
+          </label>
+        </div>
 
         <button class="btn primary" on:click={() => (showSettings = false)}>完成</button>
       </div>
@@ -440,6 +453,25 @@
     border-radius: 8px;
     font-size: 1rem;
     background: white;
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 8px 0;
+  }
+
+  .switch-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: #c0392b;
+    cursor: pointer;
+  }
+
+  .header-controls .sound-btn {
+    font-size: 1.2rem;
   }
 
   .history-modal {
