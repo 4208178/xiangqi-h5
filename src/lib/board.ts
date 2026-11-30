@@ -182,7 +182,8 @@ export function renderPieces(
   flip = false,
   selectedSquare: string | null = null,
   lastMove: { from: string; to: string } | null = null,
-  validMoves: string[] = []
+  validMoves: string[] = [],
+  hint: { from: string; to: string } | null = null
 ) {
   const { cellSize, margin, pieceRadius } = config;
 
@@ -229,6 +230,31 @@ export function renderPieces(
     ctx.beginPath();
     ctx.arc(center.x, center.y, pieceRadius + 4, 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  // Highlight AI hint: a purple arrow from -> to with rings on both ends.
+  // Drawn before pieces so the rings sit behind the piece discs but the
+  // connecting line is still visible along the way.
+  if (hint) {
+    const fromSq = parseSquare(hint.from);
+    const toSq = parseSquare(hint.to);
+    if (fromSq && toSq) {
+      const fromC = getSquareCenter(fromSq.file, fromSq.rank, config, flip);
+      const toC = getSquareCenter(toSq.file, toSq.rank, config, flip);
+      ctx.strokeStyle = 'rgba(150, 40, 220, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(fromC.x, fromC.y);
+      ctx.lineTo(toC.x, toC.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const c of [fromC, toC]) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, pieceRadius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
   }
 
   // Render pieces
