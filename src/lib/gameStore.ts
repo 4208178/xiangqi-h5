@@ -26,6 +26,8 @@ export interface GameState {
   lastMove: { from: Square; to: Square } | null;
   flipBoard: boolean; // false = red at bottom, true = black at bottom
   isThinking: boolean;
+  puzzle: { name: string; index: number } | null; // active endgame challenge
+  puzzleSolved: boolean;
 }
 
 // Default initial state
@@ -43,6 +45,8 @@ const initialState: GameState = {
   lastMove: null,
   flipBoard: true,
   isThinking: false,
+  puzzle: null,
+  puzzleSolved: false,
 };
 
 // Simple mutable ref to latest state (avoids subscribe during update)
@@ -106,12 +110,16 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
     else if (move.captured) playSound('capture');
     else playSound('move');
 
+    // In puzzle mode the goal is to escape check (defend successfully).
+    const puzzleSolved = !!(state.puzzle && !state.puzzleSolved && status !== 'check' && status !== 'checkmate');
+
     return {
       ...state,
       fen: newFen,
       turn: newTurn,
       status,
       winner,
+      puzzleSolved: state.puzzleSolved || puzzleSolved,
       history: [...state.history, move],
       selectedSquare: null,
       validMoves: [],
@@ -171,7 +179,7 @@ export const gameActions = {
     // Check if AI should move after the update
     queueMicrotask(() => {
       const state = latestGameState;
-      if (state?.mode === 'ai' && state.turn === state.aiColor && (state.status === 'playing' || state.status === 'check')) {
+      if (state?.mode === 'ai' && !state.puzzle && state.turn === state.aiColor && (state.status === 'playing' || state.status === 'check')) {
         gameActions.makeAIMove();
       }
     });
@@ -267,6 +275,30 @@ export const gameActions = {
       latestGameState = { ...state, aiDifficulty: difficulty };
       return latestGameState;
     });
+  },
+
+  // Start an endgame challenge: load a verified FEN where the player must
+  // escape check. Status is derived from the position, puzzle flag set.
+  newPuzzle(fen: string, name: string, index: number) {
+    const loaded = createChess(fen);
+    let status: GameStatus = 'playing';
+    if (loaded.isCheckmate()) status = 'checkmate';
+    else if (loaded.isStalemate()) status = 'stalemate';
+    else if (loaded.isCheck()) status = 'check';
+    gameStore.update((state) => {
+      latestGameState = {
+        ...initialState,
+        fen,
+        turn: fen.split(' ')[1] as Color,
+        status,
+        mode: 'pvp',
+        flipBoard: true,
+        puzzle: { name, index },
+        puzzleSolved: false,
+      };
+      return latestGameState!;
+    });
+    chessInstance = createChess(fen);
   },
 };
 
