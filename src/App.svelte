@@ -165,10 +165,10 @@
         </div>
 
         <div class="setting-group">
-          <label for="check-style">将军提示音</label>
-          <div class="radio-group" id="check-style" role="radiogroup" aria-label="将军提示音">
-            <label><input type="radio" name="checkstyle" value="gong" bind:group={checkStyle} on:change={() => setCheckStyle('gong')} /> 古风锣声</label>
-            <label><input type="radio" name="checkstyle" value="voice" bind:group={checkStyle} on:change={() => setCheckStyle('voice')} /> 语音"将军"</label>
+          <label for="check-style">将军播报音色</label>
+          <div class="radio-group" id="check-style" role="radiogroup" aria-label="将军播报音色">
+            <label><input type="radio" name="checkstyle" value="male" bind:group={checkStyle} on:change={() => setCheckStyle('male')} /> 男声（普通话）</label>
+            <label><input type="radio" name="checkstyle" value="female" bind:group={checkStyle} on:change={() => setCheckStyle('female')} /> 女声（普通话）</label>
           </div>
         </div>
 
