@@ -1,15 +1,17 @@
-// Web Audio sound effects. Move/capture use a real recorded wooden-click and
-// check uses a spoken "将军" voice clip (see README for attribution); the rest
-// are synthesised cues.
+// Web Audio sound effects. Move/capture use a real recorded wooden-click;
+// check and game results use spoken voice clips (see README for attribution).
 
-export type SoundKind = 'select' | 'move' | 'capture' | 'check' | 'end';
+export type SoundKind = 'select' | 'move' | 'capture' | 'check' | 'win_red' | 'win_black' | 'draw';
 
 const STORAGE_KEY = 'xiangqi-sound-enabled';
 
 let ctx: AudioContext | null = null;
 let enabled = true;
 let unlocked = false;
-const buffers: Record<string, AudioBuffer | null> = { 'move.wav': null, 'check.wav': null };
+const buffers: Record<string, AudioBuffer | null> = {
+  'move.wav': null, 'check.wav': null,
+  'win_red.wav': null, 'win_black.wav': null, 'draw.wav': null,
+};
 const tried: Record<string, boolean> = {};
 
 function readEnabled(): boolean {
@@ -38,7 +40,7 @@ export function unlockAudio(): void {
   if (!c) return;
   if (c.state === 'suspended') c.resume().catch(() => {});
   loadBuffer(c, 'move.wav'); // preload so the first move uses the real sound
-  loadBuffer(c, 'check.wav');
+  for (const name of ['check.wav', 'win_red.wav', 'win_black.wav', 'draw.wav']) loadBuffer(c, name);
   unlocked = true;
 }
 
@@ -128,11 +130,18 @@ export function playSound(kind: SoundKind): void {
           tone(c, 660, 0.16, 'square', 0.12, 0.1);
         }
         break;
-      case 'end':
-        tone(c, 523, 0.22, 'sine', 0.2);
-        tone(c, 659, 0.24, 'sine', 0.18, 0.14);
-        tone(c, 784, 0.32, 'sine', 0.18, 0.28);
+      case 'win_red':
+      case 'win_black':
+      case 'draw': {
+        const name = kind === 'win_red' ? 'win_red.wav'
+          : kind === 'win_black' ? 'win_black.wav' : 'draw.wav';
+        if (!playBuffer(c, name, 1.0, 1.0)) {
+          tone(c, 523, 0.22, 'sine', 0.2);
+          tone(c, 659, 0.24, 'sine', 0.18, 0.14);
+          tone(c, 784, 0.32, 'sine', 0.18, 0.28);
+        }
         break;
+      }
     }
   } catch {
     // Audio must never break the game.
