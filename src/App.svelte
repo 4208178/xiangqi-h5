@@ -3,7 +3,10 @@
   import { gameStore, gameActions, boardConfig } from './lib/gameStore';
   import Board from './lib/Board.svelte';
   import { isSoundEnabled, setSoundEnabled, unlockAudio, getCheckStyle, setCheckStyle } from './lib/sound';
+  import { isBgmEnabled, setBgmEnabled, startBgm } from './lib/bgm';
   import type { GameMode, AIDifficulty, GameStatus, Color } from './lib/gameStore';
+
+  type Puzzle = { name: string; fen: string; hint: string; difficulty: string };
 
   // Status labels
   const statusLabels: Record<GameStatus, string> = {
@@ -32,6 +35,9 @@
 
   let showSettings = false;
   let showHistory = false;
+  let showPuzzles = false;
+  let puzzles: Puzzle[] = [];
+  let bgmOn = isBgmEnabled();
   let soundOn = isSoundEnabled();
   let checkStyle = getCheckStyle();
 
@@ -50,8 +56,32 @@
   onMount(() => {
     handleResize();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    // Load endgame challenges (static JSON, relative to the deployed base).
+    fetch(new URL('./puzzles.json', document.baseURI).href)
+      .then((r) => r.ok ? r.json() : [])
+      .then((data) => { puzzles = data; })
+      .catch(() => {});
+    // Browsers require a user gesture before audio; start music on first click.
+    const firstGesture = () => { startBgm(); document.removeEventListener('click', firstGesture); };
+    document.addEventListener('click', firstGesture);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('click', firstGesture);
+    };
   });
+
+  function startPuzzle(p: Puzzle, index: number) {
+    unlockAudio();
+    startBgm();
+    gameActions.newPuzzle(p.fen, p.name, index);
+    showPuzzles = false;
+  }
+
+  function nextPuzzle() {
+    const cur = $gameStore.puzzle?.index ?? -1;
+    if (cur >= 0 && cur + 1 < puzzles.length) startPuzzle(puzzles[cur + 1], cur + 1);
+    else gameActions.newGame();
+  }
 
   // Initialize with responsive config
   boardConfig.set(getBoardSize());
@@ -64,6 +94,10 @@
       <button class="icon-btn sound-btn" on:click={() => { soundOn = !soundOn; setSoundEnabled(soundOn); if (soundOn) unlockAudio(); }} aria-label="音效开关" title="音效开/关">
         {soundOn ? '🔊' : '🔇'}
       </button>
+      <button class="icon-btn sound-btn" on:click={() => { bgmOn = !bgmOn; setBgmEnabled(bgmOn); }} aria-label="背景音乐" title="背景音乐开/关">
+        {bgmOn ? '🎵' : '🎶'}
+      </button>
+      <button class="icon-btn" on:click={() => (showPuzzles = !showPuzzles)} aria-label="残局挑战" title="残局挑战">🏯</button>
       <button class="icon-btn" on:click={() => (showSettings = !showSettings)} aria-label="设置">
         ⚙️
       </button>
@@ -87,8 +121,12 @@
       </div>
 
       <div class="mode-info">
-        <span>模式: {modeLabels[$gameStore.mode]}</span>
-        {#if $gameStore.mode === 'ai'}
+        {#if $gameStore.puzzle}
+          <span>🏯 残局: {$gameStore.puzzle.name}</span>
+        {:else}
+          <span>模式: {modeLabels[$gameStore.mode]}</span>
+        {/if}
+        {#if $gameStore.mode === 'ai' && !$gameStore.puzzle}
           <span>难度: {difficultyLabels[$gameStore.aiDifficulty]}</span>
           <span>你执: {$gameStore.aiColor === 'w' ? '黑棋' : '红棋'}</span>
         {/if}
@@ -165,6 +203,14 @@
         </div>
 
         <div class="setting-group">
+          <label for="bgm-toggle">背景音乐</label>
+          <label class="switch-row" for="bgm-toggle">
+            <input id="bgm-toggle" type="checkbox" bind:checked={bgmOn} on:change={() => setBgmEnabled(bgmOn)} />
+            <span>{bgmOn ? '开启' : '关闭'}</span>
+          </label>
+        </div>
+
+        <div class="setting-group">
           <label for="check-style">将军播报音色</label>
           <div class="radio-group" id="check-style" role="radiogroup" aria-label="将军播报音色">
             <label><input type="radio" name="checkstyle" value="male" bind:group={checkStyle} on:change={() => setCheckStyle('male')} /> 男声（普通话）</label>
@@ -198,6 +244,41 @@
               <span class="move-text">{move.zh || move.lan}</span>
             </div>
           {/each}
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if showPuzzles}
+    <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="puzzles-title"
+      on:click={() => (showPuzzles = false)} on:keydown={(e) => e.key === 'Escape' && (showPuzzles = false)}>
+      <div class="modal puzzle-modal" on:click|stopPropagation>
+        <div class="modal-header">
+          <h3 id="puzzles-title">残局挑战 · 解将</h3>
+          <button class="icon-btn" on:click={() => (showPuzzles = false)} aria-label="关闭">✕</button>
+        </div>
+        <p class="puzzle-intro">红方被将军，走一步化解即可过关。共 {puzzles.length} 关。</p>
+        <div class="puzzle-list">
+          {#each puzzles as p, i}
+            <button class="puzzle-item" on:click={() => startPuzzle(p, i)}>
+              <span class="puzzle-num">{i + 1}</span>
+              <span class="puzzle-name">{p.name}</span>
+              <span class="puzzle-tag">{p.hint}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if $gameStore.puzzle && $gameStore.puzzleSolved}
+    <div class="modal-overlay" role="dialog" aria-modal="true">
+      <div class="modal result-modal" on:click|stopPropagation>
+        <h2>🎉 解将成功！</h2>
+        <p class="result-message">{$gameStore.puzzle.name} 已过关</p>
+        <div class="modal-actions">
+          <button class="btn primary" on:click={nextPuzzle}>下一关</button>
+          <button class="btn secondary" on:click={() => gameActions.newGame()}>返回对弈</button>
         </div>
       </div>
     </div>
@@ -478,6 +559,54 @@
     accent-color: #c0392b;
     cursor: pointer;
   }
+
+  .puzzle-modal {
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+
+  .puzzle-intro {
+    font-size: 0.9rem;
+    color: #666;
+    margin: 8px 0 14px;
+  }
+
+  .puzzle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .puzzle-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #d4b896;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    text-align: left;
+    font-size: 0.95rem;
+    transition: background 0.15s, transform 0.1s;
+  }
+
+  .puzzle-item:hover { background: #fff6e8; transform: translateX(3px); }
+  .puzzle-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #c0392b;
+    color: white;
+    border-radius: 50%;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+  .puzzle-name { flex: 1; font-weight: 500; }
+  .puzzle-tag { font-size: 0.8rem; color: #999; }
 
   .header-controls .sound-btn {
     font-size: 1.2rem;
