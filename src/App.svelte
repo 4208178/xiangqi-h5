@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { gameStore, gameActions, boardConfig } from './lib/gameStore';
   import Board from './lib/Board.svelte';
-  import { isSoundEnabled, setSoundEnabled, unlockAudio } from './lib/sound';
+  import { isSoundEnabled, setSoundEnabled, unlockAudio, getCheckStyle, setCheckStyle } from './lib/sound';
   import type { GameMode, AIDifficulty, GameStatus, Color } from './lib/gameStore';
 
   // Status labels
@@ -33,6 +33,7 @@
   let showSettings = false;
   let showHistory = false;
   let soundOn = isSoundEnabled();
+  let checkStyle = getCheckStyle();
 
   // Responsive board size
   function getBoardSize() {
@@ -161,6 +162,14 @@
             <input id="sound-toggle" type="checkbox" bind:checked={soundOn} on:change={() => { setSoundEnabled(soundOn); if (soundOn) unlockAudio(); }} />
             <span>{soundOn ? '开启' : '关闭'}</span>
           </label>
+        </div>
+
+        <div class="setting-group">
+          <label for="check-style">将军提示音</label>
+          <div class="radio-group" id="check-style" role="radiogroup" aria-label="将军提示音">
+            <label><input type="radio" name="checkstyle" value="gong" bind:group={checkStyle} on:change={() => setCheckStyle('gong')} /> 古风锣声</label>
+            <label><input type="radio" name="checkstyle" value="voice" bind:group={checkStyle} on:change={() => setCheckStyle('voice')} /> 语音"将军"</label>
+          </div>
         </div>
 
         <button class="btn primary" on:click={() => (showSettings = false)}>完成</button>
