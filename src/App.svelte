@@ -41,12 +41,27 @@
   let soundOn = isSoundEnabled();
   let checkStyle = getCheckStyle();
 
-  // Responsive board size
+  // Responsive board size — fit by BOTH width and height so the bottom rank
+  // is never cut off (no vertical scrolling needed to see/play the whole board).
   function getBoardSize() {
     const width = window.innerWidth;
-    if (width < 480) return { cellSize: 32, margin: 16, pieceRadius: 13 };
-    if (width < 768) return { cellSize: 38, margin: 18, pieceRadius: 15 };
-    return { cellSize: 44, margin: 22, pieceRadius: 18 };
+    const height = window.innerHeight;
+    let cellSize: number, margin: number, pieceRadius: number;
+    if (width < 480) { cellSize = 32; margin = 16; pieceRadius = 13; }
+    else if (width < 768) { cellSize = 38; margin = 18; pieceRadius = 15; }
+    else { cellSize = 44; margin = 22; pieceRadius = 18; }
+
+    // Reserve vertical room for title bar, status/action panel, padding & gaps.
+    // Canvas height = margin*2 + cellSize*9, so solve for the largest cellSize
+    // that still fits above that reserve.
+    const reserved = width < 480 ? 250 : 270;
+    const availH = height - reserved;
+    const maxCell = Math.floor((availH - margin * 2) / 9);
+    if (maxCell < cellSize) {
+      cellSize = Math.max(24, maxCell);
+      pieceRadius = Math.max(10, Math.round(cellSize * (width < 480 ? 0.4 : 0.41)));
+    }
+    return { cellSize, margin, pieceRadius };
   }
 
   function handleResize() {
@@ -145,6 +160,22 @@
         </button>
         <button class="btn secondary" on:click={gameActions.flipBoard}>
           翻转棋盘
+        </button>
+        <button
+          class="btn secondary"
+          on:click={gameActions.showHint}
+          disabled={$gameStore.hintThinking || $gameStore.isThinking || $gameStore.status === 'checkmate' || $gameStore.status === 'stalemate' || $gameStore.status === 'draw'}
+          title="让 AI 给当前局面推荐一步，仅供参考，不会替你走"
+        >
+          {$gameStore.hintThinking ? '思考中…' : '💡 提示'}
+        </button>
+        <button
+          class="btn secondary resign-btn"
+          on:click={gameActions.resign}
+          disabled={$gameStore.status === 'checkmate' || $gameStore.status === 'stalemate' || $gameStore.status === 'draw'}
+          title="认输，本局判负"
+        >
+          认输
         </button>
       </div>
 
@@ -464,6 +495,11 @@
     background: white;
     color: #8b4513;
     border: 1px solid #d4b896;
+  }
+
+  .btn.resign-btn {
+    color: #b33;
+    border-color: #e0b0b0;
   }
 
   .move-count {
