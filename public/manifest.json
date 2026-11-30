@@ -2,41 +2,19 @@
   "name": "中国象棋",
   "short_name": "象棋",
   "description": "中国象棋 - 在线对战、人机对弈、支持悔棋、翻转棋盘、棋谱回放",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#fdf6e3",
   "theme_color": "#c0392b",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
-  "categories": ["games", "entertainment"],
-  "screenshots": [],
-  "shortcuts": [
-    {
-      "name": "新局 - 双人对战",
-      "short_name": "双人",
-      "description": "开始一局双人对战",
-      "url": "/?mode=pvp",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "新局 - 人机对战",
-      "short_name": "人机",
-      "description": "开始一局人机对战",
-      "url": "/?mode=ai",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
-    }
-  ]
+  "categories": ["games", "entertainment"]
 }
