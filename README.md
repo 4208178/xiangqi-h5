@@ -70,8 +70,9 @@ scripts/
 本项目依赖以下开源库，版权归各自作者所有：
 
 - `@weshell/xiangqi.js` — 中国象棋规则引擎
+- 落子音效 `public/move.wav` — 取自 [tjlstar/Chinese-Chess](https://github.com/tjlstar/Chinese-Chess) 的 `audio/click.wav`，该项目采用 Apache License 2.0，版权归原作者所有
 
-AI 部分为项目内自主实现的纯 JavaScript minimax 搜索，不依赖外部引擎。
+AI 部分为项目内自主实现的纯 JavaScript minimax 搜索，不依赖外部引擎。选中/将军/胜负音效由 Web Audio 实时合成。
 
 ## 说明
 
