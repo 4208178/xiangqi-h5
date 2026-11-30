@@ -71,7 +71,8 @@ scripts/
 
 - `@weshell/xiangqi.js` — 中国象棋规则引擎
 - 落子音效 `public/move.wav` — 取自 [tjlstar/Chinese-Chess](https://github.com/tjlstar/Chinese-Chess) 的 `audio/click.wav`，该项目采用 Apache License 2.0，版权归原作者所有
-- 将军语音 `public/check.wav` — 由 Microsoft Edge 神经网络语音合成（云希 zh-CN-YunxiNeural），读"将军！"
+- 将军提示音 `public/gong.wav` — 中国锣声，来自 [Silentnoob21/cc0-public-domain-sounds](https://github.com/Silentnoob21/cc0-public-domain-sounds)（CC0 公有领域）
+- 语音"将军"备选 `public/check_slow.wav` — 由 Microsoft Edge 神经网络语音（云建 zh-CN-YunjianNeural）慢速合成
 - 胜负播报 `public/win_red.wav` / `win_black.wav` / `draw.wav` — 由 Microsoft Edge 神经网络语音（晓晓 zh-CN-XiaoxiaoNeural）合成"红方胜！"/"黑方胜！"/"和棋"
 
 AI 部分为项目内自主实现的纯 JavaScript minimax 搜索，不依赖外部引擎。选中音效由 Web Audio 实时合成。
