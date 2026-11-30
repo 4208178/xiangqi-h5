@@ -1,5 +1,5 @@
-// Web Audio sound effects — synthesised at runtime, no audio files needed.
-// Works offline, no licensing issues, tiny code footprint.
+// Web Audio sound effects. Move/capture use a real recorded wooden-click
+// (see README for attribution); select/check/end are synthesised cues.
 
 export type SoundKind = 'select' | 'move' | 'capture' | 'check' | 'end';
 
@@ -8,6 +8,8 @@ const STORAGE_KEY = 'xiangqi-sound-enabled';
 let ctx: AudioContext | null = null;
 let enabled = true;
 let unlocked = false;
+let moveBuffer: AudioBuffer | null = null;
+let bufferTried = false;
 
 function readEnabled(): boolean {
   try {
@@ -34,6 +36,7 @@ export function unlockAudio(): void {
   const c = getCtx();
   if (!c) return;
   if (c.state === 'suspended') c.resume().catch(() => {});
+  loadMoveBuffer(c); // preload so the first move already uses the real sound
   unlocked = true;
 }
 
@@ -64,26 +67,35 @@ function tone(c: AudioContext, freq: number, dur: number, type: OscillatorType, 
   osc.stop(t + dur + 0.03);
 }
 
-// Short burst of filtered noise — gives the woody "clack" of a piece landing.
-function woodyClack(c: AudioContext, strength: number): void {
-  const dur = 0.09;
-  const frames = Math.floor(c.sampleRate * dur);
-  const buf = c.createBuffer(1, frames, c.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < frames; i++) {
-    const decay = Math.pow(1 - i / frames, 3);
-    data[i] = (Math.random() * 2 - 1) * decay;
+// Load the recorded wooden-click once and decode it into an AudioBuffer.
+function loadMoveBuffer(c: AudioContext): void {
+  if (bufferTried) return;
+  bufferTried = true;
+  // Relative base so it works under the GitHub Pages sub-path.
+  const url = new URL('./move.wav', document.baseURI).href;
+  fetch(url)
+    .then((r) => r.ok ? r.arrayBuffer() : Promise.reject())
+    .then((buf) => c.decodeAudioData(buf))
+    .then((decoded) => { moveBuffer = decoded; })
+    .catch(() => { /* fall back to synth if the recording can't load */ });
+}
+
+// Play the real recording, optionally pitched down / louder for a capture.
+function playWood(c: AudioContext, capture: boolean): void {
+  loadMoveBuffer(c);
+  if (!moveBuffer) {
+    // Fallback until loaded (first move): a short synthesised thunk.
+    tone(c, capture ? 150 : 220, 0.07, 'triangle', capture ? 0.22 : 0.14);
+    return;
   }
+  // Slight random pitch each time so repeated moves don't sound identical.
+  const jitter = 0.97 + Math.random() * 0.06;
   const src = c.createBufferSource();
-  src.buffer = buf;
-  const filter = c.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = strength > 0.7 ? 420 : 620;
-  filter.Q.value = 1.2;
+  src.buffer = moveBuffer;
+  src.playbackRate.value = (capture ? 0.86 : 1.0) * jitter;
   const gain = c.createGain();
-  gain.gain.value = 0.5 * strength;
-  src.connect(filter);
-  filter.connect(gain);
+  gain.gain.value = capture ? 0.85 : 0.55;
+  src.connect(gain);
   gain.connect(c.destination);
   src.start();
 }
@@ -99,12 +111,10 @@ export function playSound(kind: SoundKind): void {
         tone(c, 620, 0.06, 'sine', 0.16);
         break;
       case 'move':
-        woodyClack(c, 0.55);
-        tone(c, 200, 0.08, 'triangle', 0.18);
+        playWood(c, false);
         break;
       case 'capture':
-        woodyClack(c, 1.0);
-        tone(c, 150, 0.14, 'triangle', 0.3);
+        playWood(c, true);
         break;
       case 'check':
         tone(c, 880, 0.14, 'square', 0.14);
