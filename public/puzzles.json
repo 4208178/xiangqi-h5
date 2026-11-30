@@ -1,0 +1,62 @@
+[
+  {
+    "name": "第1关 · 入门",
+    "fen": "rnbaka1nr/9/8b/2p1p1p1p/p8/3C5/6P2/B3B4/2c1AK2R/9 w - - 0 1",
+    "hint": "7种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第2关 · 入门",
+    "fen": "rnbaka1nr/9/8b/p1p1p1p1p/9/9/P1P1c1P1P/BC2B3C/R3K3R/5A1c1 w - - 0 1",
+    "hint": "6种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第3关 · 入门",
+    "fen": "rnbakabnr/9/9/p1p1p1p1p/9/8P/2P1c1P2/3CB2CR/4K4/5c3 w - - 0 1",
+    "hint": "6种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第4关 · 入门",
+    "fen": "1nbakabnr/9/r8/p1p1p1p1p/9/9/2P1c1P1P/B1C1B1C2/4K3R/3c5 w - - 0 1",
+    "hint": "6种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第5关 · 入门",
+    "fen": "rnbakabnr/9/9/p1p1p1p1p/9/8P/P1P1P1P2/1C5C1/2c1AK3/3R5 w - - 0 1",
+    "hint": "6种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第6关 · 入门",
+    "fen": "rnbak1bnr/4a4/9/p1p1p1p1p/7C1/9/6P2/B3B4/2c1AK3/2C6 w - - 0 1",
+    "hint": "6种应将",
+    "difficulty": "入门"
+  },
+  {
+    "name": "第7关 · 普通",
+    "fen": "rnbakabnr/9/7c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/4A4/RcB1KABNR w - - 0 1",
+    "hint": "4种应将",
+    "difficulty": "普通"
+  },
+  {
+    "name": "第8关 · 普通",
+    "fen": "rnbakabnr/9/9/p1p1p1p1p/9/9/P1P1P1P1P/1C2B2C1/9/1RBAKA1cR w - - 0 1",
+    "hint": "4种应将",
+    "difficulty": "普通"
+  },
+  {
+    "name": "第9关 · 普通",
+    "fen": "rnbakabnr/9/1c7/p1p1p1p1p/9/9/P1P1P1P1P/2C2C3/R8/1NBAK1B1c w - - 0 1",
+    "hint": "4种应将",
+    "difficulty": "普通"
+  },
+  {
+    "name": "第10关 · 普通",
+    "fen": "rnbakabnr/9/9/p1p1p1p1p/9/8P/P1P1P1P2/1C5C1/1R2A4/2B1K1B1c w - - 0 1",
+    "hint": "4种应将",
+    "difficulty": "普通"
+  }
+]
