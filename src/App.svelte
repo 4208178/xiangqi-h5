@@ -238,6 +238,9 @@
           <button class="icon-btn" on:click={() => (showHistory = false)} aria-label="关闭">✕</button>
         </div>
         <div class="history-list" role="list">
+          {#if $gameStore.history.length === 0}
+            <p class="history-empty">暂无着法，走棋后会显示在这里</p>
+          {/if}
           {#each $gameStore.history as move, i}
             <div class="history-move" role="listitem">
               <span class="move-number">{Math.floor(i / 2) + 1}.</span>
@@ -614,6 +617,13 @@
 
   .history-modal {
     max-height: 70vh;
+  }
+
+  .history-empty {
+    color: #999;
+    font-size: 0.9rem;
+    text-align: center;
+    padding: 24px 8px;
   }
 
   .history-list {
