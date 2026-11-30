@@ -16,6 +16,8 @@
 - **规则**：走棋、将军、将死、和棋判定（基于 `@weshell/xiangqi.js`）
 - **对战模式**：人人对战（同设备轮流）/ 人机对战（可选执红执黑，难度 easy / medium / hard）
 - **AI**：纯 JavaScript minimax 搜索 + 材质/位置评估，三档难度（无需外部引擎或 WASM）
+- **残局挑战**：10 关"解将"残局（红方被将，走一步化解过关），难度递进，🏯 按钮进入
+- **背景音乐**：16 秒古风循环（锣+二胡+竖琴），独立开关与音量，首次点击自动播放
 - **操作**：悔棋（人机模式退 2 步）、新局、翻转棋盘
 - **辅助**：设置面板、棋谱历史、胜负弹窗、FEN 导入导出
 - **体验**：响应式布局适配手机，PWA manifest 可添加到主屏幕
@@ -72,6 +74,7 @@ scripts/
 - `@weshell/xiangqi.js` — 中国象棋规则引擎
 - 落子音效 `public/move.wav` — 取自 [tjlstar/Chinese-Chess](https://github.com/tjlstar/Chinese-Chess) 的 `audio/click.wav`，该项目采用 Apache License 2.0，版权归原作者所有
 - 将军播报 `public/check_m.wav`（男声 云希 YunxiNeural）/ `check_f.wav`（女声 晓晓 XiaoxiaoNeural）— 由 Microsoft Edge 神经网络语音合成，文本用同音字"姜军"强制读动词音 jiāng jūn（象棋术语，非名词 jiàng jūn），语速 -12%，设置里可选音色
+- 背景音乐 `public/bgm.wav` — 16 秒古风循环，由 [sfxbrew](https://github.com/2365836149-sketch/sfxbrew) 的 CC0 乐器样本（二胡/笛/竖琴/锣/鼓）拼接，可自由使用
 - 胜负播报 `public/win_red.wav` / `win_black.wav` / `draw.wav` — 由 Microsoft Edge 神经网络语音（晓晓 zh-CN-XiaoxiaoNeural）合成"红方胜！"/"黑方胜！"/"和棋"
 
 AI 部分为项目内自主实现的纯 JavaScript minimax 搜索，不依赖外部引擎。选中音效由 Web Audio 实时合成。
