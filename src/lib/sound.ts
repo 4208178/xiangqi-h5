@@ -1,5 +1,6 @@
-// Web Audio sound effects. Move/capture use a real recorded wooden-click
-// (see README for attribution); select/check/end are synthesised cues.
+// Web Audio sound effects. Move/capture use a real recorded wooden-click and
+// check uses a spoken "将军" voice clip (see README for attribution); the rest
+// are synthesised cues.
 
 export type SoundKind = 'select' | 'move' | 'capture' | 'check' | 'end';
 
@@ -8,8 +9,8 @@ const STORAGE_KEY = 'xiangqi-sound-enabled';
 let ctx: AudioContext | null = null;
 let enabled = true;
 let unlocked = false;
-let moveBuffer: AudioBuffer | null = null;
-let bufferTried = false;
+const buffers: Record<string, AudioBuffer | null> = { 'move.wav': null, 'check.wav': null };
+const tried: Record<string, boolean> = {};
 
 function readEnabled(): boolean {
   try {
@@ -36,7 +37,8 @@ export function unlockAudio(): void {
   const c = getCtx();
   if (!c) return;
   if (c.state === 'suspended') c.resume().catch(() => {});
-  loadMoveBuffer(c); // preload so the first move already uses the real sound
+  loadBuffer(c, 'move.wav'); // preload so the first move uses the real sound
+  loadBuffer(c, 'check.wav');
   unlocked = true;
 }
 
@@ -67,37 +69,40 @@ function tone(c: AudioContext, freq: number, dur: number, type: OscillatorType, 
   osc.stop(t + dur + 0.03);
 }
 
-// Load the recorded wooden-click once and decode it into an AudioBuffer.
-function loadMoveBuffer(c: AudioContext): void {
-  if (bufferTried) return;
-  bufferTried = true;
+// Load a recorded sound once and decode it into an AudioBuffer.
+function loadBuffer(c: AudioContext, name: string): void {
+  if (tried[name]) return;
+  tried[name] = true;
   // Relative base so it works under the GitHub Pages sub-path.
-  const url = new URL('./move.wav', document.baseURI).href;
+  const url = new URL(`./${name}`, document.baseURI).href;
   fetch(url)
     .then((r) => r.ok ? r.arrayBuffer() : Promise.reject())
     .then((buf) => c.decodeAudioData(buf))
-    .then((decoded) => { moveBuffer = decoded; })
+    .then((decoded) => { buffers[name] = decoded; })
     .catch(() => { /* fall back to synth if the recording can't load */ });
 }
 
-// Play the real recording, optionally pitched down / louder for a capture.
-function playWood(c: AudioContext, capture: boolean): void {
-  loadMoveBuffer(c);
-  if (!moveBuffer) {
-    // Fallback until loaded (first move): a short synthesised thunk.
-    tone(c, capture ? 150 : 220, 0.07, 'triangle', capture ? 0.22 : 0.14);
-    return;
-  }
-  // Slight random pitch each time so repeated moves don't sound identical.
+// Play a recorded buffer with optional pitch / volume adjustment.
+function playBuffer(c: AudioContext, name: string, rate: number, volume: number): boolean {
+  loadBuffer(c, name);
+  const buf = buffers[name];
+  if (!buf) return false;
   const jitter = 0.97 + Math.random() * 0.06;
   const src = c.createBufferSource();
-  src.buffer = moveBuffer;
-  src.playbackRate.value = (capture ? 0.86 : 1.0) * jitter;
+  src.buffer = buf;
+  src.playbackRate.value = rate * jitter;
   const gain = c.createGain();
-  gain.gain.value = capture ? 0.85 : 0.55;
+  gain.gain.value = volume;
   src.connect(gain);
   gain.connect(c.destination);
   src.start();
+  return true;
+}
+
+// Play the recorded wooden-click, or a short synth thunk before it loads.
+function playWood(c: AudioContext, capture: boolean): void {
+  if (playBuffer(c, 'move.wav', capture ? 0.86 : 1.0, capture ? 0.85 : 0.55)) return;
+  tone(c, capture ? 150 : 220, 0.07, 'triangle', capture ? 0.22 : 0.14);
 }
 
 export function playSound(kind: SoundKind): void {
@@ -117,8 +122,11 @@ export function playSound(kind: SoundKind): void {
         playWood(c, true);
         break;
       case 'check':
-        tone(c, 880, 0.14, 'square', 0.14);
-        tone(c, 660, 0.16, 'square', 0.12, 0.1);
+        // Voice "将军" (general) is clearer than a beep, especially on phones.
+        if (!playBuffer(c, 'check.wav', 1.0, 1.0)) {
+          tone(c, 880, 0.14, 'square', 0.14);
+          tone(c, 660, 0.16, 'square', 0.12, 0.1);
+        }
         break;
       case 'end':
         tone(c, 523, 0.22, 'sine', 0.2);
