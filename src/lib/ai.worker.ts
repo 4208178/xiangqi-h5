@@ -16,6 +16,17 @@ const MAX_NODES: Record<Difficulty, number> = {
   medium: 12_000,
   hard: 25_000,
 };
+
+// Deterministic hash of a position — lets the easy AI vary its choices
+// reproducibly (same position always same pick) without Math.random.
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 const PIECE_VALUE: Record<string, number> = {
   k: 10000, a: 200, b: 200, n: 400, r: 900, c: 450, p: 100,
 };
@@ -61,6 +72,20 @@ function search(
   return best === Infinity || best === -Infinity ? evaluate(chess) : best;
 }
 
+// Score every legal move by the resulting position (one ply), used by the
+// easy AI to pick a "decent but not best" move that varies by position.
+function rankMoves(chess: Chess, maximizing: boolean): { move: Move; score: number }[] {
+  const moves = chess.moves({ verbose: true }) as Move[];
+  const ranked = moves.map((move) => {
+    chess.move({ from: move.from, to: move.to });
+    const score = evaluate(chess);
+    chess.undo();
+    return { move, score };
+  });
+  ranked.sort((a, b) => (maximizing ? b.score - a.score : a.score - b.score));
+  return ranked;
+}
+
 function bestMove(fen: string, difficulty: Difficulty) {
   const chess = new Chess(fen);
   const moves = chess.moves({ verbose: true }) as Move[];
@@ -68,6 +93,18 @@ function bestMove(fen: string, difficulty: Difficulty) {
 
   const turn: Color = chess.turn();
   const maximizing = turn === 'w';
+
+  // Easy: rank moves shallowly, then pick from the top ~40% deterministically.
+  // This makes it visibly weaker and varied, instead of mirroring medium.
+  if (difficulty === 'easy') {
+    const ranked = rankMoves(chess, maximizing);
+    const poolSize = Math.max(1, Math.min(ranked.length, Math.ceil(ranked.length * 0.4)));
+    const idx = hashString(fen) % poolSize;
+    const chosen = ranked[idx].move;
+    return { from: chosen.from, to: chosen.to, san: `${chosen.from}→${chosen.to}` };
+  }
+
+  // Medium / hard: full minimax at increasing depth.
   const depth = DEPTH[difficulty] ?? 2;
   const budget = { nodes: 0 };
   const limit = MAX_NODES[difficulty] ?? 12_000;
