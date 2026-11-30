@@ -24,8 +24,10 @@ export interface GameState {
   selectedSquare: Square | null;
   validMoves: Square[];
   lastMove: { from: Square; to: Square } | null;
+  hint: { from: Square; to: Square } | null; // suggested move (not played); highlighted on board
   flipBoard: boolean; // false = red at bottom, true = black at bottom
   isThinking: boolean;
+  hintThinking: boolean;
   puzzle: { name: string; index: number } | null; // active endgame challenge
   puzzleSolved: boolean;
 }
@@ -43,8 +45,10 @@ const initialState: GameState = {
   selectedSquare: null,
   validMoves: [],
   lastMove: null,
+  hint: null,
   flipBoard: true,
   isThinking: false,
+  hintThinking: false,
   puzzle: null,
   puzzleSolved: false,
 };
@@ -124,6 +128,7 @@ function applyMove(chess: Chess, state: GameState, from: Square, to: Square) {
       selectedSquare: null,
       validMoves: [],
       lastMove: { from, to },
+      hint: null,
       isThinking: false,
     };
   } catch {
@@ -230,6 +235,56 @@ export const gameActions = {
     }
   },
 
+  // Suggest a move for the side to play by running the AI on the current
+  // position. The move is only highlighted on the board — it is NOT played,
+  // so the human stays in control of the game.
+  async showHint() {
+    const state = latestGameState ?? get(gameStore);
+    if (!state || (state.status !== 'playing' && state.status !== 'check') || state.hintThinking) return;
+    gameStore.update((s) => {
+      latestGameState = { ...s, hintThinking: true };
+      return latestGameState!;
+    });
+    try {
+      const result = await getBestMove(state.fen, state.aiDifficulty);
+      gameStore.update((s) => {
+        // Only show if position hasn't changed while we were thinking.
+        const same = s.fen === state.fen;
+        latestGameState = {
+          ...s,
+          hintThinking: false,
+          hint: same && result ? { from: result.from as Square, to: result.to as Square } : s.hint,
+        };
+        return latestGameState!;
+      });
+    } catch (error) {
+      console.error('hint failed:', error);
+      gameStore.update((s) => {
+        latestGameState = { ...s, hintThinking: false };
+        return latestGameState!;
+      });
+    }
+  },
+
+  // The side to move resigns; the opponent wins.
+  resign() {
+    gameStore.update((state) => {
+      if (state.status === 'checkmate' || state.status === 'stalemate' || state.status === 'draw') return state;
+      const winner: Color = state.turn === 'w' ? 'b' : 'w';
+      playSound(winner === 'w' ? 'win_red' : 'win_black');
+      latestGameState = {
+        ...state,
+        status: 'checkmate',
+        winner,
+        hint: null,
+        selectedSquare: null,
+        validMoves: [],
+        isThinking: false,
+      };
+      return latestGameState;
+    });
+  },
+
   undoMove() {
     gameStore.update((state) => {
       const chess = chessInstance;
@@ -253,6 +308,7 @@ export const gameActions = {
           : null,
         selectedSquare: null,
         validMoves: [],
+        hint: null,
         isThinking: false,
       };
       return latestGameState;
