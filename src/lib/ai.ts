@@ -36,7 +36,7 @@ export async function getBestMove(
         console.warn('AI worker timed out');
         resolve(null);
       }
-    }, 10000);
+    }, 15000);
     pending.set(id, (move) => {
       clearTimeout(timer);
       resolve(move);
